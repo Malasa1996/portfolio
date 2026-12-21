@@ -6,7 +6,7 @@ const mobileParagraphs=[...document.querySelectorAll('main .project-heading .des
 const desktopParagraphs=mobileParagraphs.map(node=>node.textContent);
 const danglingWord=/(^|[\s(«„])(в|во|на|с|со|к|ко|у|о|об|от|до|за|из|по|для|при|и|а|но)( +)(?=\S)/giu;
 const syncMobileLineBreaks=()=>mobileParagraphs.forEach((node,index)=>{
- node.textContent=desktopParagraphs[index];
+ if(node.textContent!==desktopParagraphs[index])node.textContent=desktopParagraphs[index];
  if(!mobileCopy.matches)return;
  for(let pass=0;pass<12;pass++){
   let changed=false;
@@ -151,8 +151,11 @@ class Gallery {
  }
  center(slide,behavior='instant',releaseSpeed=0){
   const bounds=this.element.getBoundingClientRect();
+  if(!bounds.width||!this.element.offsetWidth){this.navigating=false;return;}
   const scale=bounds.width/this.element.offsetWidth;
-  const target=this.element.scrollLeft+(slide.getBoundingClientRect().left+slide.getBoundingClientRect().width/2-(bounds.left+bounds.width/2))/scale;
+  const slideBounds=slide.getBoundingClientRect();
+  const requested=this.element.scrollLeft+(slideBounds.left+slideBounds.width/2-(bounds.left+bounds.width/2))/scale;
+  const target=Math.max(0,Math.min(this.element.scrollWidth-this.element.clientWidth,requested));
   cancelAnimationFrame(this.scrollAnimation);this.scrollAnimation=undefined;
   const start=this.element.scrollLeft;
   const distance=target-start;
@@ -195,8 +198,12 @@ class Gallery {
   clearTimeout(this.settleTimer);
   const closest=this.closestSlide();
   const bounds=this.element.getBoundingClientRect();
-  const offset=closest.getBoundingClientRect().left+closest.getBoundingClientRect().width/2-bounds.left-bounds.width/2;
-  if(Math.abs(offset)>1){this.center(closest,'smooth');return;}
+  if(!bounds.width||!this.element.offsetWidth){this.navigating=false;return;}
+  const scale=bounds.width/this.element.offsetWidth;
+  const slideBounds=closest.getBoundingClientRect();
+  const offset=(slideBounds.left+slideBounds.width/2-bounds.left-bounds.width/2)/scale;
+  const reachable=Math.max(0,Math.min(this.element.scrollWidth-this.element.clientWidth,this.element.scrollLeft+offset));
+  if(Math.abs(reachable-this.element.scrollLeft)>1){this.center(closest,'smooth');return;}
   const index=Number(closest.dataset.slideIndex);
   if(this.index!==index){this.index=index;this.elapsed=0;}
   this.navigating=false;
@@ -219,7 +226,7 @@ class Gallery {
 const carousels=galleries.map(element=>new Gallery(element));
 // Only the largest exposed gallery owns the clock. Sticky case cards overlap,
 // so viewport intersection alone also counted the gallery hidden underneath.
-let activeGalleryFrame;
+let activeGalleryFrame,activeCarousel;
 function updateActiveGallery(){
  activeGalleryFrame=undefined;
  let active=null,bestHeight=0;
@@ -237,6 +244,8 @@ function updateActiveGallery(){
   if(carousel.element.dataset.autoplayActive!==String(visible))carousel.element.dataset.autoplayActive=String(visible);
   carousel.visible=visible;
  });
+ activeCarousel=active;
+ syncGalleryClock();
 }
 function scheduleActiveGallery(){if(!activeGalleryFrame)activeGalleryFrame=requestAnimationFrame(updateActiveGallery);}
 window.addEventListener('scroll',scheduleActiveGallery,{passive:true});
@@ -244,10 +253,23 @@ window.addEventListener('resize',scheduleActiveGallery);
 window.addEventListener('load',scheduleActiveGallery,{once:true});
 scheduleActiveGallery();
 window.addEventListener('load',()=>carousels.forEach(carousel=>carousel.align()),{once:true});
-reduced.addEventListener('change',()=>{carousels.forEach(carousel=>{carousel.paused=reduced.matches;});scheduleStack();});
-let lastFrame=performance.now();
-function animateGalleries(now){const delta=Math.min(now-lastFrame,100);lastFrame=now;carousels.forEach(carousel=>carousel.tick(delta));requestAnimationFrame(animateGalleries);}
-requestAnimationFrame(animateGalleries);
+reduced.addEventListener('change',()=>{carousels.forEach(carousel=>{carousel.paused=reduced.matches;});scheduleStack();syncGalleryClock();});
+let lastFrame=performance.now(),galleryClockFrame;
+function galleryClockActive(){return activeCarousel&&!document.hidden&&!reduced.matches&&!document.querySelector('dialog[open]');}
+function animateGalleries(now){
+ galleryClockFrame=undefined;
+ if(!galleryClockActive())return;
+ const delta=Math.min(now-lastFrame,100);lastFrame=now;
+ activeCarousel.tick(delta);
+ galleryClockFrame=requestAnimationFrame(animateGalleries);
+}
+function syncGalleryClock(){
+ if(!galleryClockActive()){
+  cancelAnimationFrame(galleryClockFrame);galleryClockFrame=undefined;return;
+ }
+ if(!galleryClockFrame){lastFrame=performance.now();galleryClockFrame=requestAnimationFrame(animateGalleries);}
+}
+document.addEventListener('visibilitychange',syncGalleryClock);
 
 const firstCase=document.querySelector('.project:first-child');
 const nextCase=document.querySelector('.bank-project');
@@ -325,7 +347,7 @@ reduced.addEventListener('change',()=>{
 document.documentElement.classList.remove('light');
 const dialog=document.querySelector('dialog');let opener,archiveViewer,savedOverflow;
 const closeDialog=()=>dialog.close();
-dialog.addEventListener('close',()=>{archiveViewer?.destroy();archiveViewer=undefined;dialog.classList.remove('archive-dialog');dialog.querySelector('#dialog-body').replaceChildren();document.body.style.overflow=savedOverflow??'';savedOverflow=undefined;opener?.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{archiveViewer?.destroy();archiveViewer=undefined;dialog.classList.remove('archive-dialog');dialog.querySelector('#dialog-body').replaceChildren();document.body.style.overflow=savedOverflow??'';savedOverflow=undefined;opener?.focus({preventScroll:true});syncGalleryClock();});
 document.querySelector('.close-button').addEventListener('click',closeDialog);dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
 document.querySelectorAll('[data-open-project]').forEach(button=>button.addEventListener('click',()=>{
  if(dialog.open||savedOverflow!==undefined)return;
@@ -337,7 +359,7 @@ document.querySelectorAll('[data-open-project]').forEach(button=>button.addEvent
   const section=document.getElementById(id);const copy=section.querySelector('.description').cloneNode(true);copy.className='dialog-copy';body.append(copy);
   const list=document.createElement('div');list.className='dialog-gallery';section.querySelectorAll('.slide:not([data-clone])').forEach(slide=>list.append(slide.cloneNode(true)));body.append(list);
  }
- dialog.showModal();savedOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
+ dialog.showModal();savedOverflow=document.body.style.overflow;document.body.style.overflow='hidden';syncGalleryClock();
  requestAnimationFrame(()=>{
   if(archiveViewer){archiveViewer.resize();archiveViewer.viewport.focus({preventScroll:true});return;}
   body.querySelectorAll('.slide').forEach(slide=>{const width=parseFloat(slide.style.getPropertyValue('--slide-width'));slide.style.setProperty('--art-scale',Math.min(1,(body.clientWidth-4)/width));});

@@ -4,6 +4,23 @@ const comparisonLabels = document.querySelector('.comparison-labels');
 const comparisonVideos = [...document.querySelectorAll('[data-comparison-video]')];
 const applicationVideo = document.querySelector('[data-case-application-video]');
 
+for (const video of document.querySelectorAll('video[data-deferred-autoplay]')) {
+  let visible = false;
+  const sync = () => {
+    if (!visible || document.hidden) {video.pause();return;}
+    if (!video.getAttribute('src')) {
+      video.src = video.dataset.src;
+      video.load();
+    }
+    video.play().catch(() => {});
+  };
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }, {rootMargin:'500px 0px'}).observe(video);
+  document.addEventListener('visibilitychange', sync);
+}
+
 if (applicationVideo) {
   const applicationObserver = new IntersectionObserver(entries => {
     if (entries[0].isIntersecting) {
@@ -27,9 +44,18 @@ if (comparison && comparisonLabels && comparisonButtons.length === 2 && comparis
   let visible = false;
   let active = 'before';
   const selectedVideo = () => comparisonVideos.find(video => video.dataset.comparisonVideo === active);
+  const loadVideo = video => {
+    if (video.dataset.src && !video.getAttribute('src')) {
+      video.src = video.dataset.src;
+      video.load();
+    }
+  };
   const syncPlayback = () => {
     for (const video of comparisonVideos) {
-      if (video === selectedVideo() && visible) video.play().catch(() => {});
+      if (video === selectedVideo() && visible && !document.hidden) {
+        loadVideo(video);
+        video.play().catch(() => {});
+      }
       else video.pause();
     }
   };
@@ -44,10 +70,7 @@ if (comparison && comparisonLabels && comparisonButtons.length === 2 && comparis
       }
       for (const video of comparisonVideos) {
         const selected = video.dataset.comparisonVideo === active;
-        if (selected && video.dataset.src && !video.src) {
-          video.src = video.dataset.src;
-          video.load();
-        }
+        if (selected) loadVideo(video);
         video.classList.toggle('is-active', selected);
         video.setAttribute('aria-hidden', String(!selected));
         if (!selected && video.readyState > 0) video.currentTime = 0;
@@ -60,6 +83,11 @@ if (comparison && comparisonLabels && comparisonButtons.length === 2 && comparis
     syncPlayback();
   }, {threshold: .2});
   observer.observe(comparison);
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    loadVideo(selectedVideo());
+    observer.disconnect();
+  }, {rootMargin:'500px 0px'}).observe(comparison);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) comparisonVideos.forEach(video => video.pause());
     else syncPlayback();

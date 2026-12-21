@@ -23,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Validate local assets and pages
+        run: node validate.mjs
       - name: Prepare site for /portfolio/
         run: node scripts/prepare-github-pages.mjs "$RUNNER_TEMP/pages-dist"
       - uses: actions/upload-pages-artifact@v4

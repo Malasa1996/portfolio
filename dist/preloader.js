@@ -1,6 +1,7 @@
 (() => {
   const loader = document.querySelector('.site-preloader');
-  if (!loader) return;
+  if (!loader || loader.classList.contains('is-hidden')) return;
+  loader.dataset.initialized = 'true';
   const label = loader.querySelector('.site-preloader__text');
   const phrase = document.createElement('span');
   const dots = document.createElement('span');
