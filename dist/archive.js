@@ -43,9 +43,13 @@ class ArchiveGallery {
  resize(){
   if(!this.viewport.clientWidth)return;
   const anchor=this.index;this.stop();
+  const width=this.viewport.clientWidth;
+  // Give the first and last project enough space to reach the same centre as every other slide.
+  this.track.style.paddingLeft=Math.max(0,(width-this.items[0].offsetWidth)/2)+'px';
+  this.track.style.paddingRight=Math.max(0,(width-this.items[this.items.length-1].offsetWidth)/2)+'px';
   const max=this.viewport.scrollWidth-this.viewport.clientWidth;
   this.positions=this.items.map(item=>Math.max(0,Math.min(max,item.offsetLeft+item.offsetWidth/2-this.viewport.clientWidth/2)));
-  if(this.measured)this.viewport.scrollLeft=this.positions[anchor];
+  this.viewport.scrollLeft=this.positions[anchor];
   this.measured=true;this.scheduleUpdate();
  }
  closest(){
@@ -80,7 +84,10 @@ class ArchiveGallery {
   const step=now=>{
    const delta=Math.min(48,now-previous);previous=now;const gap=this.target-this.viewport.scrollLeft;
    if(Math.abs(gap)<2){this.viewport.scrollLeft=this.target;this.motion=undefined;this.targetIndex=undefined;this.scheduleUpdate();return;}
-   this.viewport.scrollLeft+=gap*(1-Math.exp(-delta/100));this.motion=requestAnimationFrame(step);
+   // Scroll offsets may be rounded to whole CSS pixels, even at desktop zoom.
+   // A sub-pixel step can otherwise leave the animator running indefinitely.
+   const distance=Math.min(Math.abs(gap),Math.max(1,Math.abs(gap)*(1-Math.exp(-delta/100))));
+   this.viewport.scrollLeft+=Math.sign(gap)*distance;this.motion=requestAnimationFrame(step);
   };
   this.motion=requestAnimationFrame(step);
  }

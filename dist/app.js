@@ -323,11 +323,12 @@ reduced.addEventListener('change',()=>{
 });
 
 document.documentElement.classList.remove('light');
-const dialog=document.querySelector('dialog');let opener,archiveViewer;
+const dialog=document.querySelector('dialog');let opener,archiveViewer,savedOverflow;
 const closeDialog=()=>dialog.close();
-dialog.addEventListener('close',()=>{archiveViewer?.destroy();archiveViewer=undefined;dialog.classList.remove('archive-dialog');document.body.style.overflow='';opener?.focus({preventScroll:true});});
-document.querySelector('.close-button').addEventListener('click',closeDialog);dialog.addEventListener('cancel',()=>{document.body.style.overflow='';});dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
+dialog.addEventListener('close',()=>{archiveViewer?.destroy();archiveViewer=undefined;dialog.classList.remove('archive-dialog');dialog.querySelector('#dialog-body').replaceChildren();document.body.style.overflow=savedOverflow??'';savedOverflow=undefined;opener?.focus({preventScroll:true});});
+document.querySelector('.close-button').addEventListener('click',closeDialog);dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
 document.querySelectorAll('[data-open-project]').forEach(button=>button.addEventListener('click',()=>{
+ if(dialog.open||savedOverflow!==undefined)return;
  opener=button;const id=button.dataset.openProject;if(id==='sovcombank'){location.href='cases/sovcombank.html';return;}const body=document.querySelector('#dialog-body');body.replaceChildren();
  document.querySelector('#dialog-title').textContent=id==='archive'?'Концепты и старые проекты':id==='designers'?'Дизайнерс':'Совкомбанк';
  if(id==='archive'){
@@ -336,7 +337,7 @@ document.querySelectorAll('[data-open-project]').forEach(button=>button.addEvent
   const section=document.getElementById(id);const copy=section.querySelector('.description').cloneNode(true);copy.className='dialog-copy';body.append(copy);
   const list=document.createElement('div');list.className='dialog-gallery';section.querySelectorAll('.slide:not([data-clone])').forEach(slide=>list.append(slide.cloneNode(true)));body.append(list);
  }
- dialog.showModal();document.body.style.overflow='hidden';
+ dialog.showModal();savedOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
  requestAnimationFrame(()=>{
   if(archiveViewer){archiveViewer.resize();archiveViewer.viewport.focus({preventScroll:true});return;}
   body.querySelectorAll('.slide').forEach(slide=>{const width=parseFloat(slide.style.getPropertyValue('--slide-width'));slide.style.setProperty('--art-scale',Math.min(1,(body.clientWidth-4)/width));});

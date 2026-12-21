@@ -1,5 +1,11 @@
 .education{width:calc(100% - 80px);max-width:1354.262px;height:auto;aspect-ratio:1354.262/741;margin-inline:auto;container-type:inline-size}
 .education-video{display:block;width:100%;height:100%;object-fit:cover;mix-blend-mode:lighten}
+/* Leave room around the original video frame without scaling its artwork. */
+@media(min-width:761px){
+ .education{overflow:visible}
+ .education-art{inset:-48px -32px;width:auto;overflow:visible}
+ .education-video{position:absolute;inset:48px 32px;width:calc(100% - 64px);height:calc(100% - 96px);object-fit:contain}
+}
 .education:after{top:46.9636%;background:linear-gradient(to bottom,transparent 20.561%,var(--bg) 94.363%)}
 .education-content{position:absolute;left:35.9354%;top:33.3333%;width:29.0564%;padding:0;gap:2.95364cqw}
 .education h2{font-size:2.80595cqw;line-height:1.4;letter-spacing:-.088609cqw;font-weight:600;color:white}
